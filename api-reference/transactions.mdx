@@ -15,6 +15,7 @@ The Transactions API handles every financial operation in Strails. You can fund 
 | [Fintech Onramp](#fintech-onramp) | `/getfintechvirtualaccount` | GET | Retrieve the persistent virtual bank account attached to your fintech |
 | [Fintech Offramp](#fintech-offramp) | `/initiateofframp` | POST | Convert cNGN from your fintech Smart Wallet to Naira |
 | [User Token Withdrawal](#user-token-withdrawal) | `/withdrawasset` | POST | Withdraw tokens from a user wallet to an external wallet |
+| [Withdrawal Fee Preview](#withdrawal-fee-preview) | `/withdrawalfeepreview` | POST | Show the fee a token withdrawal would take |
 | [Fintech Token Withdrawal](#fintech-token-withdrawal) | `/fintechtransfer` | POST | Withdraw tokens from your fintech Smart Wallet to a registered external wallet |
 | [cNGN Onramp Status](#cngn-onramp-status) | `/cngnonrampstatus` | POST | Check the current status of a user onramp request |
 | [cNGN Offramp Status](#cngn-offramp-status) | `/cngnofframpstatus` | POST | Check the current status of a user offramp request |
@@ -23,6 +24,7 @@ The Transactions API handles every financial operation in Strails. You can fund 
 | [Cancel Fintech Offramp](#cancel-fintech-offramp) | `/cancelofframp` | POST | Cancel a fintech offramp that is still `pending` |
 | [Fintech Offramp Limits](#fintech-offramp-limits) | `/getofframplimits` | GET | Get the per-request, daily, and monthly limits for fintech offramps |
 | [List Deposits](#list-deposits) | `/deposits` | GET | List deposit transactions with filtering and pagination |
+| [Get Deposit](#get-deposit) | `/deposit` | GET | Get one deposit to your fintech's virtual account |
 | [List Payouts](#list-payouts) | `/payouts` | GET | List payout transactions with filtering and pagination |
 | [List Transactions](#list-transactions) | `/transactions` | GET | List all transactions (deposits and payouts) with filtering and pagination |
 | [Withdraw History](#withdraw-history) | `/withdrawals` | GET | List token withdrawal transfers with filtering and pagination |
@@ -560,6 +562,98 @@ curl --request POST \
   "error": "Wallet has insufficient balance for this withdrawal"
 }
 ```
+
+---
+
+## Withdrawal Fee Preview
+
+`POST /withdrawalfeepreview`
+
+Returns the fee a [`/withdrawasset`](#user-token-withdrawal) withdrawal would take, so you can show it before the user confirms. The fee comes out of the amount: the destination receives `netAmount`.
+
+<Note>
+  This is a quote, not a price lock. The fee is worked out again when you make the withdrawal.
+</Note>
+
+```bash
+curl --request POST \
+  --url "https://api.strails.io/v1/withdrawalfeepreview" \
+  --header "x-api-key: YOUR_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+    "amount": 100,
+    "ticker": "CNGN",
+    "network": "base"
+  }'
+```
+
+<ParamField body="amount" type="number" required>
+  Amount to withdraw in **human-readable token units** (e.g. `100` = 100 cNGN). Between `0.01` and `1000000`.
+</ParamField>
+
+<ParamField body="ticker" type="string" default="CNGN">
+  Asset symbol (e.g. `CNGN`, `USDC`, `USDT`).
+</ParamField>
+
+<ParamField body="network" type="string" default="base">
+  Target network: `base`, `bsc`, `eth`, `pol`, `sol`, `xbn`, `atc` or `celo`.
+</ParamField>
+
+```json Response
+{
+  "status": "Success",
+  "response_code": "00",
+  "message": "Withdrawal fee calculated",
+  "data": {
+    "ticker": "CNGN",
+    "network": "base",
+    "bridged": false,
+    "requestedAmount": "100",
+    "platformFee": "1",
+    "gasFee": "0.5",
+    "totalFee": "1.5",
+    "netAmount": "98.5",
+    "gasFeeIsEstimate": true,
+    "usedFintechOverride": false,
+    "valid": true,
+    "errors": [],
+    "warnings": []
+  }
+}
+```
+
+<ResponseField name="data.netAmount" type="string">
+  What the destination receives, after `totalFee`.
+</ResponseField>
+
+<ResponseField name="data.bridged" type="boolean">
+  `true` when the withdrawal goes through the bridge, which is any network other than Base.
+</ResponseField>
+
+<ResponseField name="data.gasFeeIsEstimate" type="boolean">
+  `true` when the gas fee comes from a live gas price, so it can change before the withdrawal.
+</ResponseField>
+
+<ResponseField name="data.usedFintechOverride" type="boolean">
+  `true` when a fee set specifically for your fintech applies.
+</ResponseField>
+
+<ResponseField name="data.valid" type="boolean">
+  `false` when the withdrawal would be refused because of its fee, for example when the fee exceeds the amount. The request still returns `200`, with the reasons in `errors`.
+</ResponseField>
+
+**Error responses**
+
+| HTTP status | Message | Meaning |
+|---|---|---|
+| `404` | `Request validation failed` | A field is missing or malformed. `data.details.validationErrors` says which. |
+| `404` | `Invalid token` | The token is not supported. |
+| `404` | `Network not enabled` | Withdrawals of this token to this network are not enabled. |
+| `500` | `Failed to calculate withdrawal fee` | Try again. |
+
+<Note>
+  The sandbox charges no withdrawal fee, so it always returns a fee of `0`.
+</Note>
 
 ---
 
@@ -1130,6 +1224,86 @@ A `user_onramp` deposit refunded to the depositor (for example, because the depo
     <ResponseField name="manual" type="boolean">`true` when the refund was sent manually by Strails operations.</ResponseField>
   </Expandable>
 </ResponseField>
+
+---
+
+## Get Deposit
+
+`GET /deposit`
+
+Returns one deposit to your fintech's own virtual account. Deposits to a user's account are not available here - use [`/deposits`](#list-deposits) with `type=user_onramp`.
+
+```bash
+curl --request GET \
+  --url "https://api.strails.io/v1/deposit?depositId=000015260129043400000000099569" \
+  --header "x-api-key: YOUR_API_KEY"
+```
+
+<ParamField query="depositId" type="string" required>
+  The deposit's ID: the `id` of a `fintech_deposit` in [`/deposits`](#list-deposits).
+</ParamField>
+
+```json Response
+{
+  "status": "Success",
+  "response_code": "00",
+  "message": "Deposit retrieved successfully",
+  "data": {
+    "deposit": {
+      "depositId": "000015260129043400000000099569",
+      "virtualAccountNumber": "9800000094",
+      "virtualAccountName": "Example Fintech",
+      "amount": 500,
+      "currency": "NGN",
+      "depositor": {
+        "name": "JOHN DOE",
+        "accountNumber": "1234567890",
+        "bankName": "SAMPLE BANK",
+        "bankCode": "000001"
+      },
+      "transactionReference": "000015260129043400000000099569",
+      "provider": "Sample Provider",
+      "status": "completed",
+      "fundingStatus": "completed",
+      "fundingDetails": {
+        "smartWalletAddress": "0x3af904Ff6FA747A3da92E7ce21d312de4b2Ef967",
+        "transactionHash": "0x59a8094c6dce96396d50e67083eba7d7d4ac7cd4393e976c7e73e46a67164077",
+        "feeBreakdown": {
+          "originalAmount": 500,
+          "fintechFee": 0,
+          "strailsFee": 8.5,
+          "totalFee": 8.5,
+          "fundingAmount": 491.5
+        }
+      },
+      "webhookSent": true,
+      "webhookDetails": {
+        "attemptCount": 1,
+        "success": true,
+        "responseCode": 200
+      }
+    }
+  }
+}
+```
+
+The deposit also carries `createdAt`, `updatedAt` and, once completed, `completedAt`. Use [`/deposits`](#list-deposits) when you need these as ISO 8601 timestamps.
+
+<ResponseField name="data.deposit.status" type="string">
+  One of `pending`, `processing`, `completed` or `failed`.
+</ResponseField>
+
+<ResponseField name="data.deposit.fundingStatus" type="string">
+  Progress of the cNGN delivery: `pending`, `requested`, `completed` or `failed`.
+</ResponseField>
+
+**Error responses**
+
+| HTTP status | Message | Meaning |
+|---|---|---|
+| `400` | `depositId is required` | The query parameter is missing. |
+| `401` | `Access denied` | The deposit belongs to another fintech. |
+| `404` | `Deposit not found` | No deposit has that ID. |
 
 ---
 
