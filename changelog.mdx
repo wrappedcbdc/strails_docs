@@ -5,6 +5,14 @@ description: "Notable changes and additions to the Strails API and documentation
 
 Track new endpoints, breaking changes, and improvements to the Strails API and documentation.
 
+<Update label="2026-12-10" description="API">
+  **Director's BVN for fintech virtual accounts**
+
+  - [`/getfintechvirtualaccount`](/api-reference/virtual-accounts#get-getfintechvirtualaccount) returns `data.error: "DIRECTOR_DETAILS_REQUIRED"` when your account cannot be opened until Strails has a director's BVN. The status code and message are unchanged.
+  - The mock sandbox returns this error for `x-sandbox-scenario: director_details_required`.
+  - Corrected the `/getfintechvirtualaccount` response examples: accounts are in the `virtualAccounts` array.
+</Update>
+
 <Update label="2026-10-28" description="API">
   **Withdrawals to Celo**
 

@@ -359,16 +359,18 @@ curl --request GET \
 {
   "status": "Success",
   "response_code": "00",
-  "message": "Virtual account retrieved successfully",
+  "message": "Virtual accounts retrieved successfully",
   "data": {
-    "virtualAccount": {
-      "accountNumber": "9800000094",
-      "accountName": "Example Fintech",
-      "bankName": "FAME Bank",
-      "provider": "Sample Provider",
-      "status": "active",
-      "createdAt": "2026-01-28T13:06:38.867Z"
-    }
+    "virtualAccounts": [
+      {
+        "accountNumber": "9800000094",
+        "accountName": "Example Fintech",
+        "bankName": "FAME Bank",
+        "provider": "Sample Provider",
+        "status": "active",
+        "createdAt": "2026-01-28T13:06:38.867Z"
+      }
+    ]
   }
 }
 ```
