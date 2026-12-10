@@ -32,15 +32,21 @@ curl -X GET https://api.strails.io/v1/getfintechvirtualaccount \
 ```json
 {
   "data": {
-    "virtualAccount": {
-      "accountNumber": "1234567890",
-      "accountName": "Example Fintech Ltd",
-      "bankName": "ALP Bank",
-      "status": "active"
-    }
+    "virtualAccounts": [
+      {
+        "accountNumber": "1234567890",
+        "accountName": "Example Fintech Ltd",
+        "bankName": "ALP Bank",
+        "status": "active"
+      }
+    ]
   }
 }
 ```
+
+<Note>
+  Some banks open your account only with the BVN of one of your directors. If it is missing, the request fails with [`DIRECTOR_DETAILS_REQUIRED`](/api-reference/virtual-accounts#get-getfintechvirtualaccount). Contact Strails support to add it.
+</Note>
 
 ### Webhook Event
 

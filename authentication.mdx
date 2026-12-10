@@ -84,6 +84,8 @@ Respect the `retry_after` value (in seconds) before re-attempting the request.
 | `/getuserdetails` | 100 rpm |
 | `/manageuserstatus` | 30 rpm |
 | `/listfintechusers` | 100 rpm |
+| `/users/corporate` | 60 rpm |
+| `/users/corporate/status` | 100 rpm |
 | `/setuserdefaultwallet` | 20 rpm |
 | `/getuserdefaultwallet` | 100 rpm |
 | `/removeuserdefaultwallet` | 20 rpm |
@@ -122,6 +124,7 @@ Respect the `retry_after` value (in seconds) before re-attempting the request.
 | `/cngnonrampstatus` | 30 rpm | |
 | `/cngnofframpstatus` | 30 rpm | |
 | `/withdrawasset` | 30 rpm | |
+| `/withdrawalfeepreview` | 60 rpm | |
 | `/fintechtransfer` | 30 rpm | |
 | `/initiateofframp` | 30 rpm | |
 | `/getofframpstatus` | 30 rpm | |
@@ -129,6 +132,7 @@ Respect the `retry_after` value (in seconds) before re-attempting the request.
 | `/cancelofframp` | 20 rpm | Cancel a pending offramp |
 | `/getofframplimits` | 100 rpm | Your offramp amount limits |
 | `/deposits` | 100 rpm | List deposit transactions |
+| `/deposit` | 100 rpm | Get one deposit |
 | `/payouts` | 100 rpm | List payout transactions |
 | `/transactions` | 100 rpm | List all transactions |
 | `/withdrawals` | 100 rpm | List withdrawal transfer history |

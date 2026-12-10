@@ -35,3 +35,26 @@ The sandbox assumes cNGN has **6 decimals**. Example raw values:
 ## Wallet Addresses
 
 Sandbox addresses are generated deterministically per request. Use them only for integration testing; they have no on-chain balance.
+
+## Test Scenarios
+
+Send the `x-sandbox-scenario` header to make the sandbox return a specific outcome:
+
+```bash
+curl https://sandbox.strails.io/v1/getfintechvirtualaccount \
+  -H "x-api-key: <sandbox-api-key>" \
+  -H "x-sandbox-scenario: director_details_required"
+```
+
+| Endpoint | Scenario | Result |
+|----------|----------|--------|
+| `/getfintechvirtualaccount` | `provider_error` | `400` - the account could not be created |
+| `/getfintechvirtualaccount` | `director_details_required` | The same `400`, with `data.error` set to `DIRECTOR_DETAILS_REQUIRED` |
+| `/users/corporate` | `no_match`, `dob_mismatch`, `company_inactive` | `pending_review`, with that reason |
+| `/users/corporate` | `review_approved`, `review_rejected` | `pending_review`, then approved or rejected a few seconds later, with the webhook |
+| `/users/corporate` | `not_found` | `404` - no such company |
+| `/users/corporate` | `invalid_bvn` | `400` - the BVN is not valid |
+| `/users/corporate` | `provider_error` | `500` - a lookup is unavailable; retry |
+| `/users/corporate` | `limit_exceeded` | `429` - daily limit reached |
+
+Without a scenario, `/users/corporate` returns an active user.

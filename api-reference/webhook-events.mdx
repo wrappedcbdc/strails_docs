@@ -1,10 +1,10 @@
 ---
-title: "Webhook Events: Complete Reference for All 25 Events"
+title: "Webhook Events: Complete Reference for All 28 Events"
 sidebarTitle: "Webhook Events"
-description: "Complete reference for all 25 HMAC-signed webhook event types, including payload schemas for onramp, offramp, transfers, and user lifecycle events."
+description: "Complete reference for all 28 HMAC-signed webhook event types, including payload schemas for onramp, offramp, transfers, and user lifecycle events."
 ---
 
-Strails sends real-time event notifications to your configured webhook URL for all 25 critical operations across the platform. Every delivery is HMAC-signed so you can verify its authenticity, and any delivery that does not receive a `200` response is automatically retried with exponential backoff.
+Strails sends real-time event notifications to your configured webhook URL for all 28 critical operations across the platform. Every delivery is HMAC-signed so you can verify its authenticity, and any delivery that does not receive a `200` response is automatically retried with exponential backoff.
 
 ## Common payload fields
 
@@ -59,6 +59,61 @@ Fired when a user completes onboarding and is successfully registered under your
     "firstName": "John",
     "lastName": "Doe",
     "onboardedAt": "2026-07-02T10:30:00.000Z"
+  }
+}
+```
+
+### `fintech.corporate.user.activated`
+
+Fired when a [corporate user](/api-reference/user-management#corporate-users) becomes active, on an automatic match or after manual review. `approval.mode` is `"automatic"` or `"manual"`. The wallet and virtual account are created shortly after.
+
+```json
+{
+  "eventId": "uuid-event-id",
+  "eventType": "fintech.corporate.user.activated",
+  "timestamp": "2026-12-10T10:00:02.000Z",
+  "requestId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+  "fintechId": "fintech-uuid",
+  "version": "1.0.0",
+  "userId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+  "payload": {
+    "applicationId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userType": "corporate",
+    "status": "active",
+    "registeredName": "ACME TECHNOLOGIES LIMITED",
+    "rcNumber": "RC1234567",
+    "companyType": "RC",
+    "approval": {
+      "mode": "automatic",
+      "approvedAt": "2026-12-10T10:00:01.000Z"
+    },
+    "activatedAt": "2026-12-10T10:00:02.000Z"
+  }
+}
+```
+
+### `fintech.corporate.user.rejected`
+
+Fired when Strails rejects a corporate application after manual review.
+
+```json
+{
+  "eventId": "uuid-event-id",
+  "eventType": "fintech.corporate.user.rejected",
+  "timestamp": "2026-12-10T12:00:00.000Z",
+  "requestId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+  "fintechId": "fintech-uuid",
+  "version": "1.0.0",
+  "payload": {
+    "applicationId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userType": "corporate",
+    "status": "rejected",
+    "registeredName": "ACME TECHNOLOGIES LIMITED",
+    "rcNumber": "RC1234567",
+    "companyType": "RC",
+    "reason": "Applicant is not a signatory",
+    "rejectedAt": "2026-12-10T12:00:00.000Z"
   }
 }
 ```
@@ -616,6 +671,39 @@ Fired when a user-initiated asset transfer fails.
 }
 ```
 
+### `fintech.withdrawal.completed`
+
+Fired when a [`/withdrawasset`](/api-reference/transactions#user-token-withdrawal) withdrawal on Base completes. Withdrawals bridged to another network do not fire it. Amounts are in token units; the destination receives `netAmount`.
+
+```json
+{
+  "eventId": "uuid-event-id",
+  "eventType": "fintech.withdrawal.completed",
+  "timestamp": "2026-12-10T10:00:08.000Z",
+  "requestId": "req_uuid_12345",
+  "fintechId": "fintech-uuid",
+  "version": "1.0.0",
+  "userId": "user_uniqueID",
+  "payload": {
+    "smartWalletAddress": "0xInternalWalletAddress",
+    "destinationAddress": "0xExternalWalletAddress",
+    "amount": "100",
+    "fee": "1.5",
+    "netAmount": "98.5",
+    "ticker": "CNGN",
+    "tokenAddress": "0xTokenAddress",
+    "network": "base",
+    "transactionHash": "0x59a8094c6dce96396d50e67083eba7d7d4ac7cd4393e976c7e73e46a67164077",
+    "blockNumber": "47189167",
+    "gasUsed": "85397",
+    "idempotencyKey": "your-idempotency-key",
+    "completedAt": "2026-12-10T10:00:08.000Z"
+  }
+}
+```
+
+`idempotencyKey` is present only if you sent one.
+
 </Accordion>
 
 <Accordion title="Offramp Events">
@@ -930,7 +1018,7 @@ Fired when an offramp fails at any stage in the pipeline - whether during the on
 ---
 
 <Note>
-  **FX trades do not emit webhook events.** None of the 25 events above cover the orderbook or trading flow, so track trade settlement by polling [`GET /fx/trade/status`](/api-reference/trading-management#get-trade-status) until the trade reaches `completed`, `partial`, `expired`, or `failed`.
+  **FX trades do not emit webhook events.** None of the 28 events above cover the orderbook or trading flow, so track trade settlement by polling [`GET /fx/trade/status`](/api-reference/trading-management#get-trade-status) until the trade reaches `completed`, `partial`, `expired`, or `failed`.
 </Note>
 
 ## Retry behaviour

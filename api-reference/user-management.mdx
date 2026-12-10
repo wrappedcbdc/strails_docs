@@ -15,6 +15,8 @@ The User Management API lets you register end-users on Strails using their Bank 
 | [Get User Details](#post-getuserdetails) | `/getuserdetails` | POST | Retrieve a user's full profile, wallets, and virtual accounts. |
 | [Manage User Status](#post-manageuserstatus) | `/manageuserstatus` | POST | Activate or deactivate a user account with an audit reason. |
 | [List Fintech Users](#post-listfintechusers) | `/listfintechusers` | POST | Retrieve a paginated list of all users belonging to your fintech. |
+| [Onboard Corporate User](#post-users-corporate) | `/users/corporate` | POST | Onboard a registered company as a user. |
+| [Corporate User Status](#get-users-corporate-status) | `/users/corporate/status` | GET, POST | Retrieve a corporate application and, once active, its wallet and virtual account. |
 | [Set User Default Wallet](#post-setuserdefaultwallet) | `/setuserdefaultwallet` | POST | Route a user's cNGN deliveries to an external wallet address. |
 | [Get User Default Wallet](#post-getuserdefaultwallet) | `/getuserdefaultwallet` | POST | Retrieve the external default wallet currently set for a user. |
 | [Remove User Default Wallet](#delete-removeuserdefaultwallet) | `/removeuserdefaultwallet` | DELETE | Clear the external default wallet and revert to the system smart wallet. |
@@ -391,6 +393,266 @@ curl -X POST https://api.strails.io/v1/listfintechusers \
 <ResponseField name="data.pagination.hasPreviousPage" type="boolean">
   `true` if the current `offset` is greater than `0`, meaning a previous page exists.
 </ResponseField>
+
+---
+
+## Corporate Users
+
+A corporate user is a registered Nigerian business. It gets a wallet and a permanent NGN virtual account in the company's name, and its `userId` works with every endpoint that takes one.
+
+<Info>
+  Corporate onboarding must be enabled on your environment. Until then both endpoints return `403` with `data.error` set to `FEATURE_DISABLED`. The sandbox always has it enabled.
+</Info>
+
+Strails looks the company up on the CAC register and verifies the applicant's BVN. The applicant must be a director or beneficial owner of the company:
+
+- **Match on an active company**: the user is created immediately, with `status: "active"`.
+- **Anything else**: the application goes to manual review, with `status: "pending_review"`. You receive a [webhook](/api-reference/webhook-events) when Strails approves or rejects it.
+
+Each company can be onboarded once per fintech. Submitting the same RC number again returns the existing application with `existing: true`.
+
+---
+
+### POST /users/corporate {#post-users-corporate}
+
+Onboards a company as a corporate user. Rate limit: 60 requests per minute.
+
+```bash
+curl -X POST https://api.strails.io/v1/users/corporate \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: YOUR_SECRET_API_KEY" \
+  -d '{
+    "rcNumber": "RC1234567",
+    "bvn": "12345678901",
+    "tin": "12345678-0001",
+    "businessAddress": {
+      "street": "12 Admiralty Way",
+      "city": "Lekki",
+      "state": "Lagos",
+      "country": "NG"
+    },
+    "companyEmail": "finance@acme.ng"
+  }'
+```
+
+#### Request Parameters
+
+Fields not listed here are rejected.
+
+<ParamField body="rcNumber" type="string" required>
+  The company's CAC registration number, with an optional `RC`, `BN`, `IT`, `LP` or `LLP` prefix. A number without a prefix is treated as `RC`.
+</ParamField>
+
+<ParamField body="bvn" type="string" required>
+  The 11-digit BVN of the director or beneficial owner applying for the company.
+</ParamField>
+
+<ParamField body="tin" type="string" required>
+  The company's Tax Identification Number: 8-15 digits, with at most one hyphen.
+</ParamField>
+
+<ParamField body="businessAddress" type="object" required>
+  The company's business address.
+
+  <Expandable title="businessAddress fields">
+    <ParamField body="street" type="string" required>
+      3-200 characters.
+    </ParamField>
+    <ParamField body="city" type="string" required>
+      2-100 characters.
+    </ParamField>
+    <ParamField body="state" type="string" required>
+      2-100 characters.
+    </ParamField>
+    <ParamField body="country" type="string">
+      Two-letter ISO 3166-1 code. Defaults to `NG`.
+    </ParamField>
+    <ParamField body="postalCode" type="string">
+      3-12 letters, digits, spaces or hyphens.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="companyEmail" type="string">
+  The company's email address.
+</ParamField>
+
+<ParamField body="companyPhone" type="string">
+  10-15 digits, optionally prefixed with `+`.
+</ParamField>
+
+<ParamField body="applicantEmail" type="string">
+  The applicant's email address.
+</ParamField>
+
+<ParamField body="applicantPhone" type="string">
+  10-15 digits, optionally prefixed with `+`.
+</ParamField>
+
+#### Response
+
+```json
+{
+  "status": "Success",
+  "response_code": "00",
+  "message": "Corporate user created successfully",
+  "data": {
+    "applicationId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userType": "corporate",
+    "status": "active",
+    "rcNumber": "RC1234567",
+    "companyType": "RC",
+    "registeredName": "ACME TECHNOLOGIES LIMITED",
+    "companyStatus": "ACTIVE",
+    "reviewReason": null,
+    "reviewMessage": null,
+    "retryable": false,
+    "tin": "12345678-0001",
+    "businessAddress": {
+      "street": "12 Admiralty Way",
+      "city": "Lekki",
+      "state": "Lagos",
+      "country": "NG"
+    },
+    "createdAt": "2026-12-10T10:00:00.000Z",
+    "activatedAt": "2026-12-10T10:00:02.000Z",
+    "existing": false
+  }
+}
+```
+
+<ResponseField name="data.status" type="string">
+  - `active`: the user is ready. Its wallet and virtual account are created shortly after.
+  - `pending_review`: waiting for manual review. `userId` is `null`.
+  - `approved`: approved, and being activated.
+  - `rejected`: rejected. Submitting the same RC number again does not reopen it.
+  - `processing`: an earlier submission for this RC number is still running. Poll [`/users/corporate/status`](#get-users-corporate-status).
+  - `retryable_failure`: a lookup failed temporarily. Submit the same request again.
+</ResponseField>
+
+<ResponseField name="data.reviewReason" type="string">
+  Why the application is in review, with a readable version in `reviewMessage`. `null` in any other status.
+
+  - `no_match`: the BVN holder is not listed as a director or beneficial owner.
+  - `dob_mismatch`: the date of birth on the BVN differs from the CAC record.
+  - `dob_unavailable`, `dob_unreadable`: the dates of birth could not be compared.
+  - `bvn_name_missing`: the BVN record has no usable first and last name.
+  - `no_cac_persons`: the CAC record lists no directors or beneficial owners.
+  - `company_inactive`: the company is not active on the CAC register.
+  - `company_status_unknown`: the CAC status could not be confirmed.
+  - `cac_lookup_failed`, `bvn_lookup_failed`: the lookup kept failing after 3 submissions.
+</ResponseField>
+
+#### Error Responses
+
+```json
+{
+  "status": "Failed",
+  "response_code": "02",
+  "message": "No company found on the CAC register for this RC number",
+  "data": {
+    "error": "COMPANY_NOT_FOUND",
+    "details": {
+      "code": "COMPANY_NOT_FOUND",
+      "retryable": false
+    }
+  }
+}
+```
+
+| HTTP status | `data.error` | Meaning |
+|---|---|---|
+| `400` | None | A field is missing or malformed. `message` says which. |
+| `400` | `INVALID_BVN` | The BVN is not valid. |
+| `403` | `FEATURE_DISABLED` | Corporate onboarding is not enabled. |
+| `404` | `COMPANY_NOT_FOUND` | No company has that RC number. |
+| `429` | `LIMIT_EXCEEDED` | You reached your daily onboarding limit. |
+| `500` | `PROVIDER_UNAVAILABLE` | A lookup is temporarily unavailable. Submit the same request again. |
+
+---
+
+### GET /users/corporate/status {#get-users-corporate-status}
+
+Returns a corporate application. Pass `applicationId` or `rcNumber` as a query parameter, or send either as a JSON body with `POST`. Rate limit: 100 requests per minute.
+
+```bash
+curl -X GET "https://api.strails.io/v1/users/corporate/status?rcNumber=RC1234567" \
+  -H "x-api-key: YOUR_SECRET_API_KEY"
+```
+
+#### Request Parameters
+
+<ParamField query="applicationId" type="string">
+  The `applicationId` returned by `/users/corporate`. Required if you don't pass `rcNumber`.
+</ParamField>
+
+<ParamField query="rcNumber" type="string">
+  The company's CAC registration number. Required if you don't pass `applicationId`.
+</ParamField>
+
+#### Response
+
+The same fields as [`/users/corporate`](#post-users-corporate), without `existing`. An active user also has `walletDetails` and `virtualAccounts`:
+
+```json
+{
+  "status": "Success",
+  "response_code": "00",
+  "message": "Corporate application status retrieved successfully",
+  "data": {
+    "applicationId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userId": "4f1c2d7e9a0b3c5d6e8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5ee9",
+    "userType": "corporate",
+    "status": "active",
+    "rcNumber": "RC1234567",
+    "companyType": "RC",
+    "registeredName": "ACME TECHNOLOGIES LIMITED",
+    "companyStatus": "ACTIVE",
+    "reviewReason": null,
+    "reviewMessage": null,
+    "retryable": false,
+    "tin": "12345678-0001",
+    "businessAddress": {
+      "street": "12 Admiralty Way",
+      "city": "Lekki",
+      "state": "Lagos",
+      "country": "NG"
+    },
+    "createdAt": "2026-12-10T10:00:00.000Z",
+    "activatedAt": "2026-12-10T10:00:02.000Z",
+    "walletDetails": {
+      "evmWallet": "0x2KCC051A79dE65d7068542cB5D9D03754cc22F60",
+      "bantuWallet": "GB63QBTTWQXRO5BNO3Z4RRAGBPQFDGAGWNHKHTGSJOZF3V2NKG7V4XTY",
+      "solanaWallet": "HaXjvARhAxjKZRojmer86G31kXm52Nd4FZP4jrg4H2hf",
+      "walletCreatedAt": "2026-12-10T10:00:05.000Z"
+    },
+    "virtualAccounts": [
+      {
+        "accountNumber": "1234567890",
+        "accountName": "ACME TECHNOLOGIES LIMITED",
+        "bankName": "Example Bank",
+        "bankCode": "0000",
+        "provider": "Sample Provider",
+        "accountType": "user_permanent",
+        "reference": "unique-reference",
+        "createdAt": "2026-12-10T10:00:06.000Z"
+      }
+    ]
+  }
+}
+```
+
+An unknown application returns `404` with `data.error` set to `NOT_FOUND`.
+
+<Warning>
+  Deposits to a corporate virtual account must come from an account in the company's registered name. A deposit from any other account, including the applicant's own, is refunded.
+</Warning>
+
+### Corporate users in other endpoints
+
+- [`/listfintechusers`](#post-listfintechusers): every user has `userType`, either `"individual"` or `"corporate"`. Corporate users also have `companyName` and `rcNumber`, and their `firstName` and `lastName` are `null`.
+- [`/getuserdetails`](#post-getuserdetails): adds `userType`. For a corporate user, `personalDetails` is empty and `corporateDetails` holds the company's details.
 
 ---
 
