@@ -6,6 +6,12 @@ description: "Notable changes and additions to the Strails API and documentation
 Track new endpoints, breaking changes, and improvements to the Strails API and documentation.
 
 <Update label="2026-12-10" description="API">
+  **Corporate users**
+
+  - Added [`POST /users/corporate`](/api-reference/user-management#post-users-corporate) and [`GET /users/corporate/status`](/api-reference/user-management#get-users-corporate-status) to onboard registered companies.
+  - Added the `fintech.corporate.user.activated` and `fintech.corporate.user.rejected` [webhook events](/api-reference/webhook-events).
+  - `/listfintechusers` and `/getuserdetails` now return `userType`, plus company details for corporate users.
+
   **Director's BVN for fintech virtual accounts**
 
   - [`/getfintechvirtualaccount`](/api-reference/virtual-accounts#get-getfintechvirtualaccount) returns `data.error: "DIRECTOR_DETAILS_REQUIRED"` when your account cannot be opened until Strails has a director's BVN. The status code and message are unchanged.
